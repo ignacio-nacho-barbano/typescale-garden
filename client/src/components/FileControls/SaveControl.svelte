@@ -18,7 +18,14 @@
 	const save = async (saveAsNew = false) => {
 		if ($typescaleName.length > maxChars) return;
 
-		const existingTypescale = $storedTypescales.find(({ name }) => name === $typescaleName);
+		// Community defaults ("typescale-garden") are listed alongside the user's own
+		// scales; PUTting to one returns 404 because updates are scoped to authorId.
+		const existingTypescale = $storedTypescales.find(
+			({ name, authorId }) =>
+				name === $typescaleName &&
+				authorId !== "typescale-garden" &&
+				(!$user?.sub || authorId === $user.sub)
+		);
 
 		let res: AxiosResponse<{ typescales: Typescale[] }>;
 
