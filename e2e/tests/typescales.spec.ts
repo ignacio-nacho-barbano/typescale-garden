@@ -116,6 +116,39 @@ test.describe("hermetic round trip", () => {
 		await expect(mine.locator('button[aria-label="delete this typescale"]')).toHaveCount(1);
 	});
 
+	test("saving with a community default's name POSTs a new user scale instead of PUTting 404", async ({
+		app
+	}) => {
+		const communityBase = fixture("defaults-red-hat-text").inputs;
+		const updatedBase = fixture("roboto-descending-900-400").inputs;
+		app.api.seed({ name: "Community Scale", base: communityBase });
+
+		await app.open();
+
+		const loadMenu = await app.openLoadMenu();
+		await loadMenu.locator("button", { hasText: "Community Scale" }).click();
+
+		// Modifying a loaded community default and clicking Save without renaming used to
+		// match the "typescale-garden" entry and PUT to its id, returning 404.
+		await app.setBase(updatedBase);
+		const saveMenu = await app.openSaveMenu();
+		await expect(saveMenu.locator("#typescale-name")).toHaveValue("Community Scale");
+		await saveMenu.locator("button", { hasText: "Save" }).click();
+
+		await expect(app.notification("Typescale saved successfully")).toBeVisible();
+		expect(app.api.calls).toContain("POST /api/typescales/saved");
+		expect(app.api.calls.some((call) => call.startsWith("PUT /api/typescales/saved/"))).toBe(false);
+		expect(app.api.rows.filter((row) => row.name === "Community Scale")).toHaveLength(2);
+		expect(app.api.rows.filter((row) => row.authorId === E2E_USER.sub)).toHaveLength(1);
+
+		// A subsequent save under that same name updates the user's own copy rather than
+		// creating another duplicate or touching the community default.
+		await app.saveAs("Community Scale");
+		await expect(app.notification("Typescale updated successfully")).toBeVisible();
+		expect(app.api.calls.some((call) => call.startsWith("PUT /api/typescales/saved/"))).toBe(true);
+		expect(app.api.rows.filter((row) => row.authorId === E2E_USER.sub)).toHaveLength(1);
+	});
+
 	test.describe("the free tier's cap", () => {
 		const seedFive = (app: { api: { seed: Function } }) => {
 			const base = fixture("defaults-red-hat-text").inputs;
